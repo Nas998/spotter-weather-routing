@@ -52,13 +52,14 @@ class SummarizeTests(SimpleTestCase):
         self.assertEqual(s["unknown_miles"], 50.0)
 
 
-def _route(rid, severe, high, avg, hr, no_go=False):
+def _route(rid, severe, high, avg, hr, no_go=False, no_travel_miles=0):
     return {
         "id": rid, "duration_hr": hr,
         "summary": {
             "severe_miles": severe, "high_miles": high,
             "avg_risk_score": avg, "no_go": no_go,
-            "low_miles": 0, "moderate_miles": 0, "no_travel_miles": 0,
+            "low_miles": 0, "moderate_miles": 0,
+            "no_travel_miles": no_travel_miles,
             "unknown_miles": 0,
         },
     }
@@ -135,6 +136,29 @@ class RankTests(SimpleTestCase):
         self.assertEqual(rec_id, "A")
         self.assertIn("average risk", reason)
         self.assertNotIn("High", reason)
+
+    def test_fewest_no_travel_miles_breaks_tie_among_no_go_routes(self):
+        # Both no_go. A has 300 NoTravel miles, B has 10. B must win even
+        # though it has more Severe miles — NoTravel-miles is slot 2 in the
+        # lex key, above Severe miles.
+        a = _route("A", severe=0,   high=0, avg=3.0, hr=10,
+                   no_go=True, no_travel_miles=300)
+        b = _route("B", severe=200, high=0, avg=3.0, hr=12,
+                   no_go=True, no_travel_miles=10)
+        rec_id, reason, _ = rank([a, b])
+        self.assertEqual(rec_id, "B")
+        self.assertIn("No-Travel", reason)
+
+    def test_reason_says_avoids_no_travel_when_only_runner_up_has_it(self):
+        # Winner A has 0 NoTravel miles; runner-up B does. Reason text must
+        # name that difference, not fall through to a Severe/High compare.
+        a = _route("A", severe=10, high=0, avg=0.5, hr=10,
+                   no_go=False, no_travel_miles=0)
+        b = _route("B", severe=0,  high=0, avg=0.3, hr=9,
+                   no_go=True,  no_travel_miles=25)
+        rec_id, reason, _ = rank([a, b])
+        self.assertEqual(rec_id, "A")
+        self.assertIn("Avoids No-Travel", reason)
 
     def test_no_forecast_reason_when_every_route_mostly_unknown(self):
         # Trip entirely past the 48h forecast horizon: every route's miles

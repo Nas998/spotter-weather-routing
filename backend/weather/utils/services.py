@@ -5,14 +5,17 @@ Docs: https://open-meteo.com/en/docs
 
 Hourly fields we read:
   wind_speed_10m     : mph  (because we pass wind_speed_unit=mph)
-  rain               : in   (because we pass precipitation_unit=inch)
+  rain               : in   (because we pass precipitation_unit=inch) — steady rain
+  showers            : in   (ditto) — convective / thunderstorm rain, reported separately
   snowfall           : in   (ditto — snowfall respects precipitation_unit)
   temperature_2m     : °F
 
 IMPORTANT:
-  - Use `rain`, NOT `precipitation`. `precipitation` = rain + liquid-equivalent
-    snow + showers, which would double-count a snowstorm as rain and
-    wrongly promote the rain tier.
+  - rain_in_hr = rain + showers. Open-Meteo reports convective/thunderstorm
+    rainfall under `showers` separately from steady `rain`; using only `rain`
+    under-counts storm conditions.
+  - Do NOT use `precipitation` — it adds liquid-equivalent snow on top, which
+    would double-count a snowstorm as rain and promote the rain tier wrongly.
   - When precipitation_unit=inch, snowfall is already in inches; don't
     second-convert it from cm.
 """
@@ -41,14 +44,18 @@ def _parse_hourly_block(hourly):
     times = hourly.get("time", []) or []
     winds = hourly.get("wind_speed_10m", []) or []
     rains = hourly.get("rain", []) or []
+    showers = hourly.get("showers", []) or []
     snows = hourly.get("snowfall", []) or []
     temps = hourly.get("temperature_2m", []) or []
     out = {}
     for i, t in enumerate(times):
         iso = t if t.endswith("Z") else t + "Z"
+        rain_val = float(rains[i]) if i < len(rains) else 0.0
+        showers_val = float(showers[i]) if i < len(showers) else 0.0
         out[iso] = {
             "wind_mph":  float(winds[i]) if i < len(winds) else 0.0,
-            "rain_in_hr": float(rains[i]) if i < len(rains) else 0.0,
+            # Combine steady rain with convective showers — Open-Meteo splits them.
+            "rain_in_hr": rain_val + showers_val,
             # Already in inches thanks to precipitation_unit=inch above
             "snow_in_hr": float(snows[i]) if i < len(snows) else 0.0,
             "temp_f":     float(temps[i]) if i < len(temps) else None,
@@ -65,7 +72,7 @@ def fetch_forecast(lat, lon, timeout=10):
     params = {
         "latitude": round(lat, 4),
         "longitude": round(lon, 4),
-        "hourly": "wind_speed_10m,rain,snowfall,temperature_2m",
+        "hourly": "wind_speed_10m,rain,showers,snowfall,temperature_2m",
         "wind_speed_unit": "mph",
         "precipitation_unit": "inch",
         "temperature_unit": "fahrenheit",
@@ -95,7 +102,7 @@ def fetch_forecasts_batch(points, timeout=20):
         params = {
             "latitude": lats,
             "longitude": lons,
-            "hourly": "wind_speed_10m,rain,snowfall,temperature_2m",
+            "hourly": "wind_speed_10m,rain,showers,snowfall,temperature_2m",
             "wind_speed_unit": "mph",
             "precipitation_unit": "inch",
             "temperature_unit": "fahrenheit",

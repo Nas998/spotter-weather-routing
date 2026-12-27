@@ -98,14 +98,16 @@ the weighted average so they can't flatter a route.
 
 ### How does it choose between routes, and what breaks a tie?
 
-Routes are sorted lexicographically on five keys, in this order:
+Routes are sorted lexicographically on six keys, in this order:
 
 1. `no_go` routes sink to the bottom
-2. Fewest **Severe miles**
-3. Fewest **High miles**
-4. Lowest **mileage-weighted average** risk score (not the unweighted mean —
+2. Fewest **No-Travel miles** (tiebreaker among `no_go` routes — stops a
+   route with 300 NoTravel miles from being called "least bad" over one with 10)
+3. Fewest **Severe miles**
+4. Fewest **High miles**
+5. Lowest **mileage-weighted average** risk score (not the unweighted mean —
    a 10-mile High patch on a 1000-mile route shouldn't dominate the score)
-5. Shortest **duration**
+6. Shortest **duration**
 
 All three routes use the same sampling interval — picked from the
 *longest* route — so the miles-in-tier counts are apples-to-apples.
@@ -246,19 +248,19 @@ Typeahead place search, US-only, up to 5 results. Returns `{results: [{label, la
 ```bash
 cd backend
 python manage.py test
-# Ran 57 tests in 0.005s — OK
+# Ran 60 tests in 0.005s — OK
 ```
 
 Tests cover:
 
-- Every bracket boundary for wind / rain / snow (`24.99` vs `25`, `0.0999` vs `0.10`, etc.)
+- Every bracket boundary for wind / rain / snow (`24.99` vs `25`, `0.0999` vs `0.10`; `1.00` rain / `3.0` snow are Severe, strictly-above is No Travel)
 - Load rules at exact crossovers — 34/35, 44/45, 54/55 mph; 30,000/30,001 and 40,000/40,001 lb; plus the "heavy load in the lower wind band stays Severe, doesn't leak to No Travel" case
 - `worst_of` combination; the "load rule can't downgrade" invariant
 - Checkpoint risk with missing / `None` weather fields
 - Sample-interval picker (10 / 25 / 50)
-- Snowfall unit regression (Open-Meteo returns inches when `precipitation_unit=inch`, not cm); `rain` vs `precipitation` (to avoid double-counting melted snow); past-horizon returns `None`
+- Snowfall unit regression (Open-Meteo returns inches when `precipitation_unit=inch`, not cm); `rain + showers` combined (convective rain reported separately); `rain` vs `precipitation` (to avoid double-counting melted snow); past-horizon returns `None`
 - `summarize` with mileage-weighted avg; Unknown tier excluded from the average
-- `rank` — all four tie-break rules + no-go sinking + the "compare winner to runner-up, not to every other route" case + no-forecast explanation path
+- `rank` — all tie-break rules in lex order, including the new `no_travel_miles` tiebreaker among no-go routes and the "Avoids No-Travel conditions" reason when only the runner-up has NoTravel miles; "compare winner to runner-up, not to every other route" case; no-forecast explanation path
 - Serializer rejects past departures with a friendly 400
 
 The risk engine has **zero network dependencies** — correctness is proven without any API calls.

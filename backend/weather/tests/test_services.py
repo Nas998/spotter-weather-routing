@@ -15,8 +15,8 @@ from weather.utils.services import fetch_forecast
 from weather.utils.functions import checkpoint_risk
 
 
-def _fake_hourly(times, winds, rains, snows, temps):
-    return {
+def _fake_hourly(times, winds, rains, snows, temps, showers=None):
+    body = {
         "hourly": {
             "time": times,
             "wind_speed_10m": winds,
@@ -25,6 +25,9 @@ def _fake_hourly(times, winds, rains, snows, temps):
             "temperature_2m": temps,
         }
     }
+    if showers is not None:
+        body["hourly"]["showers"] = showers
+    return body
 
 
 class _FakeResp:
@@ -74,6 +77,23 @@ class RainFieldTests(SimpleTestCase):
         obs = fc["2026-12-28T08:00Z"]
         self.assertEqual(obs["rain_in_hr"], 0.0)
         self.assertAlmostEqual(obs["snow_in_hr"], 1.2, places=3)
+
+    def test_showers_are_added_to_rain(self):
+        # Open-Meteo reports convective / thunderstorm rain under `showers`
+        # separately from steady `rain`. rain_in_hr must be the sum so a
+        # storm hour isn't under-counted.
+        body = _fake_hourly(
+            times=["2026-12-28T08:00"],
+            winds=[10.0], rains=[0.2], snows=[0.0], temps=[60.0],
+            showers=[0.4],
+        )
+        with patch("weather.utils.services.requests.get",
+                   return_value=_FakeResp(body)):
+            fc = fetch_forecast(39.5, -119.8)
+
+        obs = fc["2026-12-28T08:00Z"]
+        self.assertAlmostEqual(obs["rain_in_hr"], 0.6, places=3)
+        self.assertEqual(obs["snow_in_hr"], 0.0)
 
 
 class HorizonHandlingTests(SimpleTestCase):

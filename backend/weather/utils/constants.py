@@ -1,32 +1,38 @@
 """
-Risk thresholds and load rules, transcribed verbatim from the Spotter brief.
+Risk thresholds and load rules.
 
-Each bracket is [lower_inclusive, upper_exclusive). The NoTravel bracket has no
-upper bound. These brackets cover [0, inf) with no gaps.
+Each bracket is (tier, upper_bound, inclusive). A value matches the first
+bracket whose upper bound is greater than it (or equal to, when inclusive).
+The final NoTravel bracket has upper=None and catches anything higher.
+
+Wind's NoTravel starts AT 55 (Severe is <55 strict), so 55 mph is NoTravel.
+Rain's NoTravel starts ABOVE 1.00 (Severe is <=1.00 inclusive), so 1.00 in/hr
+is still Severe. Snow is the same shape: Severe includes 3.0, NoTravel starts
+strictly above.
 """
 
 WIND_MPH_BRACKETS = [
-    ("Low",       0,  25),
-    ("Moderate", 25,  35),
-    ("High",     35,  45),
-    ("Severe",   45,  55),
-    ("NoTravel", 55, None),
+    ("Low",      25,   False),
+    ("Moderate", 35,   False),
+    ("High",     45,   False),
+    ("Severe",   55,   False),
+    ("NoTravel", None, None),
 ]
 
 RAIN_IN_HR_BRACKETS = [
-    ("Low",      0.00, 0.10),
-    ("Moderate", 0.10, 0.25),
-    ("High",     0.25, 0.50),
-    ("Severe",   0.50, 1.00),
-    ("NoTravel", 1.00, None),
+    ("Low",      0.10, False),
+    ("Moderate", 0.25, False),
+    ("High",     0.50, False),
+    ("Severe",   1.00, True),
+    ("NoTravel", None, None),
 ]
 
 SNOW_IN_HR_BRACKETS = [
-    ("Low",      0.0, 0.5),
-    ("Moderate", 0.5, 1.0),
-    ("High",     1.0, 2.0),
-    ("Severe",   2.0, 3.0),
-    ("NoTravel", 3.0, None),
+    ("Low",      0.5,  False),
+    ("Moderate", 1.0,  False),
+    ("High",     2.0,  False),
+    ("Severe",   3.0,  True),
+    ("NoTravel", None, None),
 ]
 
 # Load rules (truck weight in pounds)

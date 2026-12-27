@@ -22,22 +22,21 @@ from weather.utils.constants import (
 
 
 def _classify(value, brackets):
-    """Walk the bracket list; return the first tier whose range contains value.
+    """Return the first bracket tier whose upper bound covers value.
 
-    Brackets are [lo, hi). The final bracket's hi is None (open-ended), so any
-    value >= its lo falls into it. Negative or NaN values fall into the Low
-    bracket (lo=0) via the >= 0 check — they shouldn't happen in practice but
-    we don't want the engine to crash on dirty provider data.
+    Each bracket is (tier, upper, inclusive). A value matches when
+    value < upper, or value == upper when `inclusive` is True. The last
+    bracket has upper=None and catches anything higher. None/NaN inputs are
+    coerced to 0.0 so dirty provider data can't crash the engine.
     """
     if value is None or value != value:   # None or NaN
         value = 0.0
-    for tier, lo, hi in brackets:
-        if hi is None:
-            if value >= lo:
-                return tier
-        elif lo <= value < hi:
+    for tier, upper, inclusive in brackets:
+        if upper is None:
             return tier
-    return brackets[0][0]    # unreachable; defensive
+        if value < upper or (inclusive and value == upper):
+            return tier
+    return brackets[-1][0]    # unreachable; defensive
 
 
 def classify_wind(mph):

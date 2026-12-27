@@ -49,7 +49,9 @@ class RainBracketTests(SimpleTestCase):
         self.assertEqual(classify_rain(0.4999), "High")
         self.assertEqual(classify_rain(0.50), "Severe")
         self.assertEqual(classify_rain(0.9999), "Severe")
-        self.assertEqual(classify_rain(1.00), "NoTravel")
+        # NoTravel starts strictly ABOVE 1.00 in/hr — exactly 1.00 is still Severe.
+        self.assertEqual(classify_rain(1.00), "Severe")
+        self.assertEqual(classify_rain(1.0001), "NoTravel")
         self.assertEqual(classify_rain(5), "NoTravel")
 
 
@@ -63,7 +65,9 @@ class SnowBracketTests(SimpleTestCase):
         self.assertEqual(classify_snow(1.9999), "High")
         self.assertEqual(classify_snow(2.0), "Severe")
         self.assertEqual(classify_snow(2.9999), "Severe")
-        self.assertEqual(classify_snow(3.0), "NoTravel")
+        # NoTravel starts strictly ABOVE 3.0 in/hr — exactly 3.0 is still Severe.
+        self.assertEqual(classify_snow(3.0), "Severe")
+        self.assertEqual(classify_snow(3.0001), "NoTravel")
 
 
 class WorstOfTests(SimpleTestCase):

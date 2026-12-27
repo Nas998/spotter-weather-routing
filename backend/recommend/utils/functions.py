@@ -58,10 +58,11 @@ def summarize(checkpoints, total_mi):
 def rank(routes):
     """Rank routes lexicographically per the brief:
       1. no_go routes sink to the bottom
-      2. fewest Severe miles
-      3. fewest High miles
-      4. lowest weighted-average risk score
-      5. shortest duration
+      2. fewest No-Travel miles (tiebreaker among no_go routes)
+      3. fewest Severe miles
+      4. fewest High miles
+      5. lowest weighted-average risk score
+      6. shortest duration
 
     Returns (recommended_id, ranking_reason, sorted_routes).
     """
@@ -72,6 +73,7 @@ def rank(routes):
         s = r["summary"]
         return (
             1 if s["no_go"] else 0,
+            s["no_travel_miles"],
             s["severe_miles"],
             s["high_miles"],
             s["avg_risk_score"],
@@ -86,20 +88,12 @@ def rank(routes):
 def _explain(winner, sorted_routes):
     """Explain why `winner` ranked first.
 
-    `sorted_routes` is already in rank order from `rank()`; the winner is at
-    index 0 and the runner-up at index 1. We compare the two and name the
-    FIRST lex rule where the winner is strictly better than the runner-up —
-    that's the rule that actually decided the ranking.
-
-    An earlier version compared the winner against ALL other routes with a
-    "tied-or-beats every competitor AND strictly beats at least one" check.
-    That misreports the reason when the runner-up ties the winner at a rule
-    but a third route doesn't: e.g. A=0 High, B=0 High, C=25 High — the
-    winner beats *C* at the High rule, so "fewest High miles" would print,
-    even though the actual tiebreaker between A and B was the next rule.
+    Compares the winner only to the runner-up (sorted index 1) and names the
+    first lex rule where the winner is strictly better. Comparing to every
+    other route can misreport the reason — e.g. A=0 High, B=0 High, C=25
+    High: the A-vs-B tiebreaker is the next rule, not High miles, even
+    though A beats C at High.
     """
-    if winner["summary"]["no_go"]:
-        return "All routes cross a No-Travel checkpoint; this is the least bad."
     if len(sorted_routes) < 2:
         return "Only one route available."
 
@@ -131,13 +125,27 @@ def _explain(winner, sorted_routes):
     second = sorted_routes[1]
     s2 = second["summary"]
 
-    if w["severe_miles"] < s2["severe_miles"]:
-        return "Fewest Severe miles." + qual
-    if w["high_miles"] < s2["high_miles"]:
-        return "Tied on Severe miles; fewest High miles." + qual
-    if w["avg_risk_score"] < s2["avg_risk_score"]:
-        return "Lowest mileage-weighted average risk." + qual
-    if winner["duration_hr"] < second["duration_hr"]:
-        return "Shortest driving time; tied on every risk measure." + qual
+    # Winner avoids No-Travel conditions, runner-up does not.
+    if not w["no_go"] and s2["no_go"]:
+        return "Avoids No-Travel conditions." + qual
 
+    # Every remaining branch below fires with both routes on the same side of
+    # the no_go flag. When both are no_go, prefix the reason so the reader
+    # sees "this is the least-bad no-travel option" rather than a bare
+    # tiebreaker that sounds like a clean route.
+    prefix = "All routes cross No-Travel conditions; " if w["no_go"] else ""
+
+    if w["no_travel_miles"] < s2["no_travel_miles"]:
+        return prefix + "fewest No-Travel miles." + qual
+    if w["severe_miles"] < s2["severe_miles"]:
+        return prefix + ("fewest Severe miles." if prefix else "Fewest Severe miles.") + qual
+    if w["high_miles"] < s2["high_miles"]:
+        return prefix + ("fewest High miles." if prefix else "Tied on Severe miles; fewest High miles.") + qual
+    if w["avg_risk_score"] < s2["avg_risk_score"]:
+        return prefix + ("lowest average risk." if prefix else "Lowest mileage-weighted average risk.") + qual
+    if winner["duration_hr"] < second["duration_hr"]:
+        return prefix + ("shortest driving time." if prefix else "Shortest driving time; tied on every risk measure.") + qual
+
+    if prefix:
+        return prefix + "chosen by tie-breaker." + qual
     return "Chosen by tie-breaker; routes are equivalent on risk and time." + qual
