@@ -76,10 +76,10 @@ export function RouteMap({ routes, recommendedId, focusedId, hazardSegments, con
               key={`${r.id}-${cp.idx}`}
               center={[cp.lat, cp.lon]}
               radius={cp.idx === 0 || cp.idx === r.checkpoints.length - 1 ? 8 : 6}
+              // pane / interactive have to be top-level props — react-leaflet
+              // applies pathOptions after Leaflet has already picked a pane.
+              pane="markerPane"
               pathOptions={{
-                // Route into markerPane so the hazard band (pane z 450) never
-                // covers markers after a slider move.
-                pane: "markerPane",
                 color: "#FFFFFF",
                 weight: 2,
                 fillColor: TIER_COLOR[cp.risk],
