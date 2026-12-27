@@ -34,22 +34,18 @@ from routing.utils.constants import (
 )
 
 
-class ORSConfigError(RuntimeError):
-    """Raised when the routing provider API key isn't configured.
-
-    Name is kept for backwards compatibility with the recommend view's exception
-    handling — the class means 'routing provider config error', not ORS-specific.
-    """
+class TomTomConfigError(RuntimeError):
+    """Raised when the TomTom API key isn't configured."""
 
 
-class ORSError(RuntimeError):
-    """Raised on routing provider HTTP failure (geocode or directions)."""
+class TomTomError(RuntimeError):
+    """Raised on TomTom HTTP failure (geocode, search, or routing)."""
 
 
 def _key():
     k = getattr(settings, "TOMTOM_API_KEY", "") or ""
     if not k:
-        raise ORSConfigError(
+        raise TomTomConfigError(
             "TOMTOM_API_KEY not set. Get a free one at developer.tomtom.com "
             "and add it to backend/.env"
         )
@@ -62,15 +58,15 @@ def geocode(place, timeout=TOMTOM_TIMEOUT_S):
     url = f"{TOMTOM_BASE}{TOMTOM_GEOCODE_PATH}/{place}.json"
     r = requests.get(url, params={"key": _key(), "limit": 1}, timeout=timeout)
     if r.status_code != 200:
-        raise ORSError(f"geocode {place!r} failed: {r.status_code} {r.text[:200]}")
+        raise TomTomError(f"geocode {place!r} failed: {r.status_code} {r.text[:200]}")
     body = r.json()
     results = body.get("results", []) or []
     if not results:
-        raise ORSError(f"no geocode match for {place!r}")
+        raise TomTomError(f"no geocode match for {place!r}")
     pos = results[0].get("position") or {}
     addr = results[0].get("address") or {}
     if "lat" not in pos or "lon" not in pos:
-        raise ORSError(f"geocode result for {place!r} missing position")
+        raise TomTomError(f"geocode result for {place!r} missing position")
     return {
         "lat": float(pos["lat"]),
         "lon": float(pos["lon"]),
@@ -91,7 +87,7 @@ def search_places(query, limit=5, timeout=TOMTOM_TIMEOUT_S):
         "limit": limit,
     }, timeout=timeout)
     if r.status_code != 200:
-        raise ORSError(f"search {query!r} failed: {r.status_code}")
+        raise TomTomError(f"search {query!r} failed: {r.status_code}")
     body = r.json()
     out = []
     for item in body.get("results", []) or []:
@@ -137,12 +133,12 @@ def request_routes(origin, destination, load_lb=0, timeout=TOMTOM_TIMEOUT_S):
 
     r = requests.get(url, params=params, timeout=timeout)
     if r.status_code != 200:
-        raise ORSError(f"TomTom routing failed: {r.status_code} {r.text[:300]}")
+        raise TomTomError(f"TomTom routing failed: {r.status_code} {r.text[:300]}")
 
     body = r.json()
     raw_routes = body.get("routes", []) or []
     if not raw_routes:
-        raise ORSError("TomTom returned no routes")
+        raise TomTomError("TomTom returned no routes")
 
     out = []
     for i, route in enumerate(raw_routes[: TOMTOM_MAX_ALTERNATIVES + 1]):
@@ -177,7 +173,7 @@ def request_routes(origin, destination, load_lb=0, timeout=TOMTOM_TIMEOUT_S):
         })
 
     if not out:
-        raise ORSError("TomTom routes had no polyline points")
+        raise TomTomError("TomTom routes had no polyline points")
     return out
 
 

@@ -15,7 +15,6 @@ Orchestrator:
 """
 
 from datetime import timedelta
-import hashlib
 import logging
 
 from django.core.cache import cache
@@ -29,8 +28,8 @@ from routing.utils.services import (
     request_routes,
     point_at_mile,
     eta_at_mile,
-    ORSConfigError,
-    ORSError,
+    TomTomConfigError,
+    TomTomError,
 )
 from weather.utils.services import (
     fetch_forecasts_batch,
@@ -69,10 +68,10 @@ class RecommendView(generics.GenericAPIView):
         try:
             origin = _resolve("origin", "origin_lat", "origin_lon")
             destination = _resolve("destination", "destination_lat", "destination_lon")
-        except ORSConfigError as e:
+        except TomTomConfigError as e:
             return Response({"error": "config", "detail": str(e)},
                             status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        except ORSError:
+        except TomTomError:
             return Response(
                 {"error": "not_found",
                  "detail": "Couldn't find one of those places. Try a more specific city, state."},
@@ -93,7 +92,7 @@ class RecommendView(generics.GenericAPIView):
         # 2. Three truck alternatives
         try:
             routes = request_routes(origin, destination, load_lb=load_lb)
-        except ORSError as e:
+        except TomTomError as e:
             return Response({"error": "routing", "detail": str(e)},
                             status=status.HTTP_502_BAD_GATEWAY)
 

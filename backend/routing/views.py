@@ -9,7 +9,7 @@ from rest_framework import generics
 from rest_framework.response import Response
 
 from routing.utils.constants import PLACES_AUTOCOMPLETE_LIMIT, PLACES_MIN_QUERY_LEN
-from routing.utils.services import search_places, ORSConfigError, ORSError
+from routing.utils.services import search_places, TomTomConfigError, TomTomError
 
 
 class PlacesView(generics.GenericAPIView):
@@ -19,10 +19,10 @@ class PlacesView(generics.GenericAPIView):
             return Response({"results": []})
         try:
             results = search_places(q, limit=PLACES_AUTOCOMPLETE_LIMIT)
-        except ORSConfigError as e:
+        except TomTomConfigError as e:
             # Config misses need to be loud so ops fixes them; still return
             # 200 with empty so the form keeps working as plain text.
             return Response({"results": [], "error": "config", "detail": str(e)})
-        except ORSError:
+        except TomTomError:
             return Response({"results": []})
         return Response({"results": results})

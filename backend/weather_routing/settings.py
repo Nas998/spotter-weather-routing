@@ -1,10 +1,4 @@
-"""
-Settings for weather_routing.
-
-Pattern mirrors the Tupack backend: env-gated prod config vs permissive dev
-defaults. Secrets live in `.env` (loaded via django-environ-ish simple parser)
-or the shell.
-"""
+"""Settings for weather_routing."""
 
 from pathlib import Path
 import os
