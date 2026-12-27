@@ -1,0 +1,8 @@
+/* Minimal non-MUI styles: Leaflet CSS loads from index.html, MUI handles the rest. */
+
+html, body, #root { height: 100%; margin: 0; }
+
+/* Reset Leaflet popup padding so our MUI Stack owns spacing */
+.leaflet-popup-content {
+  margin: 10px 12px;
+}
