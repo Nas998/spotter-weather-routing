@@ -63,8 +63,8 @@ eta = departure + total_duration * (cumulative_mi_at_checkpoint / total_mi)
 Cumulative distance is a haversine integral along the polyline vertices, so
 checkpoints land at real positions on the road rather than "straight-line
 distance from origin." The ETA is linear in distance within the trip — a
-simplification against per-segment traffic, but it's the best you can do
-when the provider only gives you one aggregate duration. See
+simplification against per-segment traffic — TomTom can also return
+per-point travel times, which would be more accurate. See
 [`routing/utils/services.py`](backend/routing/utils/services.py) —
 `point_at_mile` and `eta_at_mile`.
 
@@ -94,7 +94,8 @@ at its base tier, while 30,001 lb promotes to No Travel.
 
 Checkpoints whose ETA falls past the 48-hour forecast horizon get an
 **Unknown** tier — they count toward `unknown_miles` and are excluded from
-the weighted average so they can't flatter a route.
+the weighted average. Known limitation: a route with more unknown miles can
+still rank higher, so the app says how many miles had a forecast.
 
 ### How does it choose between routes, and what breaks a tie?
 
@@ -124,9 +125,9 @@ tiebreaker is avg risk, not High miles, even though A beats C at High.
 `longitude` lists and returns parallel hourly forecasts for every point in
 one HTTP call. Across 3 routes × ~22 checkpoints = ~66 points, that's one
 request instead of 66. Chicago → Denver dropped from **57 s to ~6 s** cold.
-Repeats are near-instant thanks to a Django LocMem cache (15-min TTL)
+Repeat trips skip the weather call thanks to a Django LocMem cache (15-min TTL)
 keyed `wx:<lat_3dp>:<lon_3dp>` — 3 decimal places (≈110 m) is finer than
-Open-Meteo's own grid, so cached lookups never drift into a neighbour cell.
+Open-Meteo's own grid, so cached lookups rarely drift into a neighbour cell.
 [`weather/utils/services.py`](backend/weather/utils/services.py) —
 `fetch_forecasts_batch`.
 
@@ -218,7 +219,7 @@ spotter-weather-routing/
         "low_miles": 776, "moderate_miles": 180, "high_miles": 48,
         "severe_miles": 0, "no_travel_miles": 0,
         "unknown_miles": 0,                 // past the 48h forecast horizon
-        "avg_risk_score": 1.1,              // mileage-weighted
+        "avg_risk_score": 0.27,             // mileage-weighted
         "no_go": false
       },
       // One entry per consecutive checkpoint pair. The polyline is a real
