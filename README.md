@@ -1,5 +1,7 @@
 # Weather-Aware Truck Routing
 
+**Live demo:** <https://spotter-nas.duckdns.org>
+
 Full-stack assessment for **Spotter** — React + Django. Given an origin,
 destination, departure time, and load weight, the app generates three truck
 routes, samples weather at checkpoints along each one, classifies risk per
