@@ -13,6 +13,7 @@ def _health(request):
 
 urlpatterns = [
     path("api/health", _health),
+    path("api/recommend/", include("recommend.urls")),
     path("api/", include("routing.urls")),
 
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
