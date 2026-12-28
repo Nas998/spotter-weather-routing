@@ -56,7 +56,10 @@ def geocode(place, timeout=TOMTOM_TIMEOUT_S):
     """Place name -> {"lat", "lon", "label"}. Returns the first result."""
     # TomTom geocode wants the query URL-encoded in the path, requests handles that.
     url = f"{TOMTOM_BASE}{TOMTOM_GEOCODE_PATH}/{place}.json"
-    r = requests.get(url, params={"key": _key(), "limit": 1}, timeout=timeout)
+    # countrySet pins results to the US so free-text "Cheyenne, WY" can't
+    # resolve to e.g. "Cheyenne Way, Ottawa". Autocomplete uses the same filter.
+    r = requests.get(url, params={"key": _key(), "limit": 1, "countrySet": "US"},
+                     timeout=timeout)
     if r.status_code != 200:
         raise TomTomError(f"geocode {place!r} failed: {r.status_code} {r.text[:200]}")
     body = r.json()
